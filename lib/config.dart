@@ -10,15 +10,39 @@ class AppConfig {
   static const brand = Color(0xFF20A898); // teal from the logo
   static const accent = Color(0xFFE87020); // orange from the logo
 
+  /// Native bottom bar. It mirrors the store's own mobile bar
+  /// (nav.mobile-bottom-bar), which is hidden inside the app.
   static const tabs = <StoreTab>[
-    StoreTab('الرئيسية', Icons.home_outlined, Icons.home, homeUrl, '/'),
-    StoreTab('العروض', Icons.local_offer_outlined, Icons.local_offer,
-        'https://floorastore.com/most-Sales-products', '/most-sales-products'),
-    StoreTab('السلة', Icons.shopping_bag_outlined, Icons.shopping_bag,
-        'https://floorastore.com/cart', '/cart'),
-    StoreTab('حسابي', Icons.person_outline, Icons.person,
-        'https://floorastore.com/profile', '/profile'),
+    StoreTab.url('الرئيسية', Icons.home_outlined, Icons.home, homeUrl, ['/']),
+    StoreTab.site('الأقسام', Icons.grid_view_outlined, Icons.grid_view, 1),
+    StoreTab.site('بحث', Icons.search, Icons.search, 2),
+    StoreTab.url('السلة', Icons.shopping_bag_outlined, Icons.shopping_bag,
+        'https://floorastore.com/cart', ['/cart']),
+    StoreTab.site('حسابي', Icons.person_outline, Icons.person, 4,
+        paths: ['/profile', '/orders', '/order', '/wishlist', '/notifications', '/addresses']),
+    StoreTab.more('المزيد', Icons.more_horiz, Icons.more_horiz),
   ];
+
+  /// CSS injected into store pages: hides the website's own bottom bar,
+  /// because the app shows a native one.
+  static const hideSiteBarJs = """
+(function(){
+  if (document.getElementById('floora-app-css')) return;
+  var s = document.createElement('style');
+  s.id = 'floora-app-css';
+  s.textContent = 'nav.mobile-bottom-bar,.mobile-bottom-bar-scrim{display:none!important}';
+  (document.head || document.documentElement).appendChild(s);
+})();
+""";
+
+  /// Clicks item [i] of the store's (hidden) mobile bar. Returns true if found.
+  static String clickSiteBarJs(int i) => """
+(function(){
+  var it = document.querySelectorAll('nav.mobile-bottom-bar .mobile-bottom-bar__item');
+  if (it.length > $i) { it[$i].click(); return true; }
+  return false;
+})();
+""";
 
   /// Pages saved in the background (when online) so they open without internet.
   static const precacheUrls = <String>[
@@ -73,15 +97,35 @@ class AppConfig {
       externalHosts.any((h) => host == h || host.endsWith('.$h'));
 }
 
+enum TabKind { url, site, more }
+
 class StoreTab {
   final String label;
   final IconData icon;
   final IconData selectedIcon;
+  final TabKind kind;
+
+  /// For [TabKind.url]: the page to open.
   final String url;
 
-  /// Lower-case path prefix used to highlight the tab for the current page.
-  final String pathPrefix;
+  /// For [TabKind.site]: index of the button in the store's mobile bar.
+  final int siteIndex;
 
-  const StoreTab(
-      this.label, this.icon, this.selectedIcon, this.url, this.pathPrefix);
+  /// Lower-case paths that highlight this tab ('/' matches only the home page).
+  final List<String> paths;
+
+  const StoreTab.url(this.label, this.icon, this.selectedIcon, this.url, this.paths)
+      : kind = TabKind.url,
+        siteIndex = -1;
+
+  const StoreTab.site(this.label, this.icon, this.selectedIcon, this.siteIndex,
+      {this.paths = const []})
+      : kind = TabKind.site,
+        url = '';
+
+  const StoreTab.more(this.label, this.icon, this.selectedIcon)
+      : kind = TabKind.more,
+        url = '',
+        siteIndex = -1,
+        paths = const [];
 }

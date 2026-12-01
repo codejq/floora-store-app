@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
@@ -132,10 +133,9 @@ class _StorePageState extends State<StorePage> {
   void _syncTab(String url) {
     final path = (Uri.tryParse(url)?.path ?? '/').toLowerCase();
     for (var i = 0; i < AppConfig.tabs.length; i++) {
-      final p = AppConfig.tabs[i].pathPrefix;
-      final match = p == '/'
+      final match = AppConfig.tabs[i].paths.any((p) => p == '/'
           ? (path.isEmpty || path == '/')
-          : (path == p || path.startsWith('$p/'));
+          : (path == p || path.startsWith('$p/')));
       if (match) {
         if (_tabIndex != i && mounted) setState(() => _tabIndex = i);
         return;
@@ -156,6 +156,48 @@ class _StorePageState extends State<StorePage> {
   }
 
   bool _isHttp(WebUri? u) => u != null && (u.scheme == 'http' || u.scheme == 'https');
+
+  /// Store pages where we may run our own JavaScript. Checkout/payment pages
+  /// are skipped so Apple Pay stays available there (iOS).
+  bool _canInject(WebUri? u) {
+    if (!_isHttp(u) || !AppConfig.isStoreHost(u!.host.toLowerCase())) return false;
+    final path = u.path.toLowerCase();
+    return !path.contains('checkout') && !path.contains('payment');
+  }
+
+  Future<void> _injectCss(InAppWebViewController c, WebUri? url) async {
+    if (!_canInject(url)) return;
+    try {
+      await c.evaluateJavascript(source: AppConfig.hideSiteBarJs);
+    } catch (_) {}
+  }
+
+  int? _pendingSiteButton; // run after the next store page load
+
+  /// Opens the store's own menu / search / account panel.
+  Future<void> _pressSiteButton(int index) async {
+    final web = _web;
+    if (web == null) return;
+    if (!_online || _viewingSnapshot || _showOffline) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('هذه الميزة تحتاج اتصالاً بالإنترنت'),
+        ));
+      }
+      return;
+    }
+    dynamic ok;
+    if (_canInject(await web.getUrl())) {
+      try {
+        ok = await web.evaluateJavascript(source: AppConfig.clickSiteBarJs(index));
+      } catch (_) {}
+    }
+    if (ok != true) {
+      // Not on a page with the store bar (e.g. checkout): go home, then press.
+      _pendingSiteButton = index;
+      await _load(AppConfig.homeUrl);
+    }
+  }
 
   // ------------------------------------------------------------ web callbacks
 
@@ -203,7 +245,16 @@ class _StorePageState extends State<StorePage> {
   Future<void> _onLoadStop(InAppWebViewController c, WebUri? url) async {
     _ptr?.endRefreshing();
     _removeSplash();
+    await _injectCss(c, url);
     if (!_isHttp(url) || !_online) return;
+
+    final pending = _pendingSiteButton;
+    if (pending != null && _canInject(url)) {
+      _pendingSiteButton = null;
+      Timer(const Duration(milliseconds: 600), () {
+        c.evaluateJavascript(source: AppConfig.clickSiteBarJs(pending));
+      });
+    }
 
     final pageUrl = url.toString();
     // Save the page for offline use once it has settled.
@@ -396,6 +447,13 @@ class _StorePageState extends State<StorePage> {
                 child: Stack(
                   children: [
                     InAppWebView(
+                      initialUserScripts: UnmodifiableListView<UserScript>([
+                        UserScript(
+                          source: AppConfig.hideSiteBarJs,
+                          injectionTime:
+                              UserScriptInjectionTime.AT_DOCUMENT_START,
+                        ),
+                      ]),
                       initialSettings: InAppWebViewSettings(
                         javaScriptEnabled: true,
                         domStorageEnabled: true,
@@ -424,6 +482,7 @@ class _StorePageState extends State<StorePage> {
                       onLoadStop: _onLoadStop,
                       onReceivedError: _onError,
                       onProgressChanged: (c, p) {
+                        if (p >= 30) c.getUrl().then((u) => _injectCss(c, u));
                         if (p == 100) _ptr?.endRefreshing();
                         setState(() => _progress = p / 100);
                       },
@@ -454,12 +513,16 @@ class _StorePageState extends State<StorePage> {
           backgroundColor: Colors.white,
           indicatorColor: AppConfig.brand.withValues(alpha: 0.15),
           onDestinationSelected: (i) {
-            if (i == AppConfig.tabs.length) {
-              _openMore();
-              return;
+            final tab = AppConfig.tabs[i];
+            switch (tab.kind) {
+              case TabKind.more:
+                _openMore();
+              case TabKind.site:
+                _pressSiteButton(tab.siteIndex);
+              case TabKind.url:
+                setState(() => _tabIndex = i);
+                _load(tab.url);
             }
-            setState(() => _tabIndex = i);
-            _load(AppConfig.tabs[i].url);
           },
           destinations: [
             for (final t in AppConfig.tabs)
@@ -468,10 +531,6 @@ class _StorePageState extends State<StorePage> {
                 selectedIcon: Icon(t.selectedIcon, color: AppConfig.brand),
                 label: t.label,
               ),
-            const NavigationDestination(
-              icon: Icon(Icons.more_horiz),
-              label: 'المزيد',
-            ),
           ],
         ),
       ),
