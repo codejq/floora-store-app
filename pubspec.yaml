@@ -14,7 +14,8 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  flutter_inappwebview: ^6.1.5
+  # 6.2 beta: needed for current Android Gradle Plugin (6.1.5 uses a removed ProGuard file)
+  flutter_inappwebview: 6.2.0-beta.3
   connectivity_plus: ^6.1.0
   path_provider: ^2.1.4
   url_launcher: ^6.3.0
