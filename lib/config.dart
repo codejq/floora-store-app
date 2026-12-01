@@ -35,6 +35,23 @@ class AppConfig {
 })();
 """;
 
+  /// Closes an open store drawer / modal (menu, search, account sheet).
+  /// Returns true if something was open.
+  static const closeSitePanelJs = """
+(function(){
+  var b = document.body; if (!b) return false;
+  var open = b.classList.contains('menu-opened') || b.classList.contains('modal-is-open') ||
+             getComputedStyle(b).overflow === 'hidden';
+  if (!open) return false;
+  document.querySelectorAll('salla-modal').forEach(function(m){ try { if (m.close) m.close(); } catch(e){} });
+  var o = {key:'Escape', code:'Escape', keyCode:27, which:27, bubbles:true, cancelable:true};
+  [document.activeElement, document, window].forEach(function(t){
+    try { t && t.dispatchEvent(new KeyboardEvent('keydown', o)); } catch(e){}
+  });
+  return true;
+})();
+""";
+
   /// Clicks item [i] of the store's (hidden) mobile bar. Returns true if found.
   static String clickSiteBarJs(int i) => """
 (function(){

@@ -173,6 +173,7 @@ class _StorePageState extends State<StorePage> {
   }
 
   int? _pendingSiteButton; // run after the next store page load
+  DateTime? _lastBack;
 
   /// Opens the store's own menu / search / account panel.
   Future<void> _pressSiteButton(int index) async {
@@ -290,12 +291,31 @@ class _StorePageState extends State<StorePage> {
       return;
     }
     final web = _web;
+    if (web != null && _canInject(await web.getUrl())) {
+      try {
+        final closed =
+            await web.evaluateJavascript(source: AppConfig.closeSitePanelJs);
+        if (closed == true) return;
+      } catch (_) {}
+    }
     if (web != null && await web.canGoBack()) {
       await web.goBack();
       return;
     }
     if (_tabIndex != 0) {
       await _load(AppConfig.homeUrl);
+      return;
+    }
+    final now = DateTime.now();
+    if (_lastBack == null ||
+        now.difference(_lastBack!) > const Duration(seconds: 2)) {
+      _lastBack = now;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('اضغط رجوع مرة أخرى للخروج'),
+          duration: Duration(seconds: 2),
+        ));
+      }
       return;
     }
     await SystemNavigator.pop();
