@@ -63,6 +63,9 @@ class AppConfig {
 
   static const maxSnapshots = 80;
 
+  static const privacyPolicyUrl =
+      'https://codejq.github.io/floora-store-app/privacy-policy.html';
+
   static bool isStoreHost(String host) =>
       host == AppConfig.host || host.endsWith('.${AppConfig.host}');
 

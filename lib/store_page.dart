@@ -356,6 +356,14 @@ class _StorePageState extends State<StorePage> {
                 _launchExternal(Uri.parse(_currentUrl));
               },
             ),
+            ListTile(
+              leading: const Icon(Icons.privacy_tip_outlined),
+              title: const Text('سياسة الخصوصية'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _launchExternal(Uri.parse(AppConfig.privacyPolicyUrl));
+              },
+            ),
           ],
         ),
       ),
