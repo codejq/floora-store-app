@@ -1,0 +1,44 @@
+# One-time job: generates the android/ and ios/ native projects with
+# `flutter create`, app icons and splash screen, and commits them.
+name: Bootstrap native projects
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter --version
+
+      - name: Generate platform folders
+        run: flutter create --org com.floorastore --project-name flora_store --platforms android,ios .
+
+      - name: Remove template test (references the template app)
+        run: rm -rf test
+
+      - run: flutter pub get
+
+      - name: App icons
+        run: dart run flutter_launcher_icons
+
+      - name: Splash screen
+        run: dart run flutter_native_splash:create
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A android ios .metadata pubspec.lock lib
+          git commit -m "chore: generate native Android/iOS projects" || echo "nothing to commit"
+          git push

@@ -1,0 +1,54 @@
+name: flora_store
+description: "Floora Store (متجر فلورا للماركات) mobile app."
+publish_to: 'none'
+
+# version: <marketing version>+<build number>
+# CI overrides the build number with the GitHub run number.
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_inappwebview: ^6.1.5
+  connectivity_plus: ^6.1.0
+  path_provider: ^2.1.4
+  url_launcher: ^6.3.0
+  share_plus: ^11.0.0
+  flutter_native_splash: ^2.4.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.1
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo.png
+
+# dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/icon.png
+  remove_alpha_ios: true
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: assets/icon_foreground.png
+  min_sdk_android: 21
+
+# dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#FFFFFF"
+  image: assets/splash.png
+  android_12:
+    color: "#FFFFFF"
+    image: assets/icon_foreground.png
+  ios: true
+  android: true
+  web: false
