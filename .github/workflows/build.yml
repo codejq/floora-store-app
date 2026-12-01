@@ -23,6 +23,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
 
       - uses: subosito/flutter-action@v2
         with:
@@ -53,7 +54,8 @@ jobs:
           EOF
 
       - name: Build App Bundle (Google Play)
-        run: flutter build appbundle --release --build-number=${{ github.run_number }}
+        # Retry once: Maven Central sometimes rate-limits shared CI runners (HTTP 429).
+        run: flutter build appbundle --release --build-number=${{ github.run_number }} || (sleep 60 && flutter build appbundle --release --build-number=${{ github.run_number }})
 
       - name: Build APK (direct install for testing)
         run: flutter build apk --release --build-number=${{ github.run_number }}
