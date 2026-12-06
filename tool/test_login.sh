@@ -29,7 +29,7 @@ PY
 top() { adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" | tee -a "$OUT/top.txt"; }
 shot 01_home 45
 tab 4; shot 02_account 6
-tapnode "تسجيل الدخول" login; shot 03_login_window 15
+adb shell input tap $((W/2)) $((H*215/1000)); shot 03_login_window 15
 top; shot 04_login_window_later 10
 adb shell input keyevent KEYCODE_BACK; shot 05_after_close 6
 tab 0; sleep 8
