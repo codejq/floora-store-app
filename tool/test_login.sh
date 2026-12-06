@@ -28,10 +28,10 @@ PY
 }
 top() { adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" | tee -a "$OUT/top.txt"; }
 shot 01_home 45
-tab 4; shot 02_account 6
+tab 4; shot 02_account 15
 adb shell input tap $((W/2)) $((H*215/1000)); shot 03_login_window 15
 top; shot 04_login_window_later 10
 adb shell input keyevent KEYCODE_BACK; shot 05_after_close 6
-tab 0; sleep 8
-tapnode "WhatsApp" wa; shot 06_whatsapp 8; top
+tab 0; sleep 25
+for i in 1 2 3; do tapnode "WhatsApp" wa | grep -q tapped && break; sleep 10; done; shot 06_whatsapp 8; top
 ls -la "$OUT"
