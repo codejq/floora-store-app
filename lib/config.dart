@@ -35,6 +35,24 @@ class AppConfig {
 })();
 """;
 
+  /// Salla's mobile login opens accounts.salla.com in a separate browser tab
+  /// (window.open). When no tab can be opened it shows the same login inside
+  /// the page (an iframe dialog), which works in the app. Returning null for
+  /// that one window makes the store use the in-page login straight away.
+  static const inPageLoginJs = """
+(function(){
+  if (window.__flooraLogin) return; window.__flooraLogin = true;
+  var open = window.open;
+  window.open = function(u){
+    try {
+      var s = String(u || '');
+      if (/^https:\/\/accounts\.salla\.(com|sa)\b/.test(s) && /[?&]mode=tab\b/.test(s)) return null;
+    } catch (e) {}
+    return open.apply(window, arguments);
+  };
+})();
+""";
+
   /// Closes an open store drawer / modal (menu, search, account sheet).
   /// Returns true if something was open.
   static const closeSitePanelJs = """

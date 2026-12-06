@@ -528,6 +528,10 @@ class _StorePageState extends State<StorePage> {
           injectionTime:
               UserScriptInjectionTime.AT_DOCUMENT_START,
         ),
+        UserScript(
+          source: AppConfig.inPageLoginJs,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+        ),
       ]),
       initialSettings: WebSupport.settings(userAgent)
         ..allowFileAccess = true

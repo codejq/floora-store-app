@@ -10,6 +10,9 @@ class WebSupport {
 
   static String? _userAgent;
 
+  /// The user agent, once [userAgent] has run (the store page runs it first).
+  static String? get cachedUserAgent => _userAgent;
+
   /// Set by the store page: loads a store URL in the main web view.
   static void Function(Uri url)? openInMain;
 
@@ -174,31 +177,23 @@ class _PopupPageState extends State<PopupPage> {
                 )
               : null,
         ),
-        body: FutureBuilder<String?>(
-          future: WebSupport.userAgent(),
-          builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done) {
-              return const SizedBox.shrink();
+        body: InAppWebView(
+          windowId: widget.windowId,
+          initialSettings: WebSupport.settings(WebSupport.cachedUserAgent),
+          onWebViewCreated: (c) => _web = c,
+          shouldOverrideUrlLoading: _shouldOverride,
+          onCreateWindow: (c, a) => WebSupport.onCreateWindow(context, c, a),
+          onCloseWindow: (c) => _close(),
+          onLoadStart: (c, url) {
+            if (url != null && url.scheme.startsWith('http')) {
+              _loadedSomething = true;
+              setState(() => _title = url.host);
             }
-            return InAppWebView(
-              windowId: widget.windowId,
-              initialSettings: WebSupport.settings(snap.data),
-              onWebViewCreated: (c) => _web = c,
-              shouldOverrideUrlLoading: _shouldOverride,
-              onCreateWindow: (c, a) => WebSupport.onCreateWindow(context, c, a),
-              onCloseWindow: (c) => _close(),
-              onLoadStart: (c, url) {
-                if (url != null && url.scheme.startsWith('http')) {
-                  _loadedSomething = true;
-                  setState(() => _title = url.host);
-                }
-              },
-              onTitleChanged: (c, t) {
-                if (t != null && t.isNotEmpty) setState(() => _title = t);
-              },
-              onProgressChanged: (c, p) => setState(() => _progress = p / 100),
-            );
           },
+          onTitleChanged: (c, t) {
+            if (t != null && t.isNotEmpty) setState(() => _title = t);
+          },
+          onProgressChanged: (c, p) => setState(() => _progress = p / 100),
         ),
       ),
     );
