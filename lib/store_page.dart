@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'config.dart';
 import 'offline_store.dart';
 import 'offline_view.dart';
+import 'popup_page.dart';
 
 class StorePage extends StatefulWidget {
   const StorePage({super.key});
@@ -26,6 +27,7 @@ class _StorePageState extends State<StorePage> {
   PullToRefreshController? _ptr;
   StreamSubscription<List<ConnectivityResult>>? _connSub;
   late final Future<void> _connReady;
+  late final Future<String?> _uaReady = WebSupport.userAgent();
   Timer? _snapshotTimer;
 
   bool _online = true;
@@ -47,6 +49,8 @@ class _StorePageState extends State<StorePage> {
       onRefresh: _reload,
     );
     _connReady = _initConnectivity();
+    // Store pages that a pop-up window navigates to open in the main view.
+    WebSupport.openInMain = (url) => _load(url.toString());
     // Never keep the splash longer than this, even on a slow network.
     Timer(const Duration(seconds: 6), _removeSplash);
   }
@@ -466,52 +470,11 @@ class _StorePageState extends State<StorePage> {
               Expanded(
                 child: Stack(
                   children: [
-                    InAppWebView(
-                      initialUserScripts: UnmodifiableListView<UserScript>([
-                        UserScript(
-                          source: AppConfig.hideSiteBarJs,
-                          injectionTime:
-                              UserScriptInjectionTime.AT_DOCUMENT_START,
-                        ),
-                      ]),
-                      initialSettings: InAppWebViewSettings(
-                        javaScriptEnabled: true,
-                        domStorageEnabled: true,
-                        databaseEnabled: true,
-                        cacheEnabled: true,
-                        allowFileAccess: true,
-                        allowFileAccessFromFileURLs: true,
-                        useShouldOverrideUrlLoading: true,
-                        mediaPlaybackRequiresUserGesture: false,
-                        allowsInlineMediaPlayback: true,
-                        allowsBackForwardNavigationGestures: true,
-                        supportZoom: false,
-                        thirdPartyCookiesEnabled: true,
-                        // Keeps Apple Pay working on the checkout page (iOS).
-                        applePayAPIEnabled: true,
-                        isTextInteractionEnabled: true,
-                      ),
-                      pullToRefreshController: _ptr,
-                      onWebViewCreated: (c) async {
-                        _web = c;
-                        await _connReady;
-                        await _load(AppConfig.homeUrl);
-                      },
-                      shouldOverrideUrlLoading: _shouldOverride,
-                      onLoadStart: _onLoadStart,
-                      onLoadStop: _onLoadStop,
-                      onReceivedError: _onError,
-                      onProgressChanged: (c, p) {
-                        if (p >= 30) c.getUrl().then((u) => _injectCss(c, u));
-                        if (p == 100) _ptr?.endRefreshing();
-                        setState(() => _progress = p / 100);
-                      },
-                      onUpdateVisitedHistory: (c, url, _) {
-                        if (_isHttp(url)) {
-                          _currentUrl = url.toString();
-                          _syncTab(_currentUrl);
-                        }
-                      },
+                    FutureBuilder<String?>(
+                      future: _uaReady,
+                      builder: (context, ua) => ua.connectionState != ConnectionState.done
+                          ? const SizedBox.shrink()
+                          : _webView(ua.data),
                     ),
                     if (_showOffline)
                       Positioned.fill(
@@ -554,6 +517,47 @@ class _StorePageState extends State<StorePage> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _webView(String? userAgent) {
+    return InAppWebView(
+      initialUserScripts: UnmodifiableListView<UserScript>([
+        UserScript(
+          source: AppConfig.hideSiteBarJs,
+          injectionTime:
+              UserScriptInjectionTime.AT_DOCUMENT_START,
+        ),
+      ]),
+      initialSettings: WebSupport.settings(userAgent)
+        ..allowFileAccess = true
+        ..allowFileAccessFromFileURLs = true
+        ..allowsBackForwardNavigationGestures = true
+        ..supportZoom = false,
+      pullToRefreshController: _ptr,
+      onWebViewCreated: (c) async {
+        _web = c;
+        await _connReady;
+        await _load(AppConfig.homeUrl);
+      },
+      shouldOverrideUrlLoading: _shouldOverride,
+      // target="_blank" links (WhatsApp button) and window.open()
+      // (Salla login window) arrive here.
+      onCreateWindow: (c, a) => WebSupport.onCreateWindow(context, c, a),
+      onLoadStart: _onLoadStart,
+      onLoadStop: _onLoadStop,
+      onReceivedError: _onError,
+      onProgressChanged: (c, p) {
+        if (p >= 30) c.getUrl().then((u) => _injectCss(c, u));
+        if (p == 100) _ptr?.endRefreshing();
+        setState(() => _progress = p / 100);
+      },
+      onUpdateVisitedHistory: (c, url, _) {
+        if (_isHttp(url)) {
+          _currentUrl = url.toString();
+          _syncTab(_currentUrl);
+        }
+      },
     );
   }
 

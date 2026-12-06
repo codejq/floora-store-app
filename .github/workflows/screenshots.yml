@@ -3,6 +3,10 @@ name: Screenshots
 
 on:
   workflow_dispatch:
+    inputs:
+      script:
+        description: Script to run on the emulator
+        default: tool/capture_screenshots.sh
 
 jobs:
   android-screenshots:
@@ -42,7 +46,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash tool/capture_screenshots.sh
+          script: bash ${{ inputs.script || 'tool/capture_screenshots.sh' }}
 
       - uses: actions/upload-artifact@v4
         if: always()

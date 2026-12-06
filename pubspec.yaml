@@ -4,7 +4,7 @@ publish_to: 'none'
 
 # version: <marketing version>+<build number>
 # CI overrides the build number with the GitHub run number.
-version: 1.0.0+1
+version: 1.1.0+1
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
