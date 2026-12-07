@@ -7,6 +7,11 @@ on:
     paths-ignore: ['**.md']
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to Google Play production (tags always publish)
+        type: boolean
+        default: false
 
 concurrency:
   group: build-${{ github.ref }}
@@ -68,6 +73,21 @@ jobs:
             build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30
 
+      - name: Check Google Play key
+        id: play
+        env:
+          KEY: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}
+        run: echo "configured=$([ -n "$KEY" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - name: Publish to Google Play (production)
+        # On a version tag (git tag v1.2.0 && git push --tags) or a manual run with "publish".
+        if: steps.play.outputs.configured == 'true' && (startsWith(github.ref, 'refs/tags/v') || inputs.publish)
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}
+          packageName: com.floorastore.app
+          releaseFiles: build/app/outputs/bundle/release/app-release.aab
+          track: production
+          status: completed
       - name: Clean up signing files
         if: always()
         run: rm -f android/key.properties android/app/upload-keystore.p12
